@@ -1,0 +1,33 @@
+# Front treasury/banking (Next.js + BFF) — PRODUCTION. Image GHCR (build GitHub Actions).
+# SCHÉMA CLÉS (standard) : le navigateur ne voit QUE son cookie de session httpOnly ; les secrets
+# de la ClientApplication kernel et le SESSION_SECRET sont injectés ici en ENV RUNTIME, côté
+# serveur uniquement (jamais NEXT_PUBLIC, jamais dans le bundle). Le BFF (serveur) parle au kernel.
+services:
+  banking-front:
+    image: "${BANKING_FRONTEND_IMAGE:?BANKING_FRONTEND_IMAGE requis}"
+    container_name: banking-frontend
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      # Le BFF parle au kernel en interne (réseau yowyob). Le navigateur ne le touche jamais.
+      KERNEL_BASE_URL: "${BANKING_KERNEL_BASE_URL:-http://kernel-core-kernel-layer-1:8080}"
+      KERNEL_CLIENT_ID: "${BANKING_KERNEL_CLIENT_ID:?BANKING_KERNEL_CLIENT_ID requis dans .env}"
+      KERNEL_API_KEY: "${BANKING_KERNEL_API_KEY:?BANKING_KERNEL_API_KEY requis dans .env}"
+      DEFAULT_TENANT_ID: "${BANKING_DEFAULT_TENANT_ID:-11111111-1111-1111-1111-111111111111}"
+      SESSION_SECRET: "${BANKING_SESSION_SECRET:?BANKING_SESSION_SECRET requis dans .env}"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.banking-front.rule=Host(`banking.yowyob.com`)"
+      - "traefik.http.routers.banking-front.entrypoints=websecure"
+      - "traefik.http.routers.banking-front.tls=true"
+      - "traefik.http.routers.banking-front.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.banking-front.priority=10"
+      - "traefik.http.services.banking-front.loadbalancer.server.port=3000"
+      - "traefik.docker.network=yowyob"
+    networks:
+      - yowyob
+networks:
+  yowyob:
+    external: true
+    name: yowyob

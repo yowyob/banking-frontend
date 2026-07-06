@@ -1,0 +1,31 @@
+name: Mirror from source
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+concurrency:
+  group: mirror-banking-frontend
+  cancel-in-progress: true
+jobs:
+  mirror:
+    if: github.repository == 'yowyob/banking-frontend'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Synchroniser depuis l'upstream (privé, en préservant .github/)
+        env:
+          UPSTREAM_TOKEN: ${{ secrets.UPSTREAM_TOKEN }}
+        run: |
+          git config user.name "yowyob-mirror"
+          git config user.email "mirror@yowyob.local"
+          git remote add upstream "https://x-access-token:${UPSTREAM_TOKEN}@github.com/IgorGreenIGM/RT-ComOps.git"
+          git fetch --quiet upstream banking
+          git checkout upstream/banking -- . ':!.github'
+          if git diff --cached --quiet; then echo "Aucun changement."; exit 0; fi
+          git commit -m "mirror: sync depuis IgorGreenIGM/RT-ComOps@banking"
+          git push origin HEAD:main
