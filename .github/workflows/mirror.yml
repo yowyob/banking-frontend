@@ -20,6 +20,7 @@ jobs:
       - name: Synchroniser depuis l'upstream (privé, en préservant .github/)
         env:
           UPSTREAM_TOKEN: ${{ secrets.UPSTREAM_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "yowyob-mirror"
           git config user.email "mirror@yowyob.local"
@@ -28,4 +29,4 @@ jobs:
           git checkout upstream/banking -- . ':!.github'
           if git diff --cached --quiet; then echo "Aucun changement."; exit 0; fi
           git commit -m "mirror: sync depuis IgorGreenIGM/RT-ComOps@banking"
-          git push origin HEAD:main
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:main
