@@ -1,0 +1,53 @@
+# Mise en service du front treasury/banking.
+#
+# À la racine, comme pour les autres services. Le Dockerfile, lui, est dans
+# .github/, dossier que le miroir amont ne réécrit pas.
+#
+# Aucune clé n'entre dans l'image : le navigateur appelle le BFF same-origin
+# /api/kernel, et le BFF lit ici, à l'exécution, les identifiants de
+# l'application cliente. Seule exception, inévitable :
+# NEXT_PUBLIC_DEFAULT_ORGANIZATION_ID est figée au build (cf. gitlab-ci.yml).
+
+services:
+  banking-front:
+    image: "${APP_IMAGE:?APP_IMAGE requis, le pipeline l ecrit}"
+    container_name: banking-front
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      # Le noyau, joint par le réseau partagé et non par la passerelle publique :
+      # sortir sur l'Internet pour revenir sur la même machine ouvre le
+      # disjoncteur au premier incident réseau.
+      KERNEL_BASE_URL: "${KERNEL_BASE_URL:?KERNEL_BASE_URL requis}"
+      KERNEL_CLIENT_ID: "${KERNEL_CLIENT_ID:?KERNEL_CLIENT_ID requis}"
+      KERNEL_API_KEY: "${KERNEL_API_KEY:?KERNEL_API_KEY requis}"
+      DEFAULT_TENANT_ID: "${DEFAULT_TENANT_ID:?DEFAULT_TENANT_ID requis}"
+      # Chiffre le cookie de session du BFF. Propre à chaque environnement.
+      SESSION_SECRET: "${SESSION_SECRET:?SESSION_SECRET requis}"
+    networks:
+      - partage
+    labels:
+      # Ces étiquettes servent le serveur de développement. En production,
+      # Traefik n'a QUE le fournisseur fichier (son démon refuse la version
+      # d'API du fournisseur Docker) : la promotion y écrit un fichier de
+      # routage, et ces étiquettes y sont ignorées.
+      - "traefik.enable=true"
+      - "traefik.http.routers.banking.rule=Host(`${DOMAINE:?DOMAINE requis}`)"
+      - "traefik.http.routers.banking.entrypoints=websecure"
+      - "traefik.http.routers.banking.tls.certresolver=letsencrypt"
+      - "traefik.http.services.banking.loadbalancer.server.port=3000"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1:3000/"]
+      interval: 15s
+      timeout: 10s
+      retries: 6
+      start_period: 90s
+    deploy:
+      resources:
+        limits:
+          memory: "${BANKING_MEMORY_LIMIT:-768m}"
+
+networks:
+  partage:
+    external: true
+    name: "${RESEAU_PARTAGE:-yowyob}"

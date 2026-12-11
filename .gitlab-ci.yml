@@ -1,0 +1,43 @@
+# Déploiement par le pipeline GitLab, seul déployeur de ce dépôt.
+#
+# À la racine, comme pour tous les autres services : c'est là que GitLab le
+# cherche par défaut, et aucun réglage de projet n'est nécessaire.
+#
+# Le Dockerfile, lui, vit dans .github/ : il y a été placé pour survivre au
+# miroir amont, qui resynchronise tout sauf ce dossier. Ce miroir est
+# aujourd'hui désactivé (disabled_inactivity) et sa source est sans commit
+# depuis le 8 juillet ; s'il reprenait, ce fichier et le compose seraient
+# effacés et il faudrait alors les déplacer à leur tour.
+#
+# Les workflows GitHub Actions de ce dépôt ne servent plus : la facturation
+# Actions est suspendue sur l'organisation.
+include:
+  - project: 'stsafack/yowyob-deploy-agent'
+    ref: main
+    file: '/ci/modele-service.yml'
+
+variables:
+  SERVICE: banking
+  DOSSIER_DEV: /home/gi/banking
+  CONTENEUR: banking-front
+  SONDE_DEV: https://banking-dev.yowyob.com/
+  VARIABLE_IMAGE: APP_IMAGE
+  # Sans ce nom, le pipeline recrée TOUS les services du compose à chaque poussée.
+  SERVICE_COMPOSE: banking-front
+  # Seul le Dockerfile est hors de la racine (cf. en-tête).
+  FICHIER_DOCKER: .github/Dockerfile
+  # L'image n'a pas à voyager : le job qui déploie tourne sur la même machine
+  # que celui qui construit. Mesuré le 11/12/2026 sur stockman et fabric :
+  # trois minutes gagnées par poussée. Repasser à "au-mieux" si un rejeu de ce
+  # tag depuis une autre machine devient utile.
+  PUBLICATION: "non"
+  # NEXT_PUBLIC_DEFAULT_ORGANIZATION_ID est publique, donc FIGÉE dans l'image au
+  # moment du build : la poser dans le .env du serveur n'aurait aucun effet.
+  # requireOrg() de lib/api/treasury-client.ts lève si elle est vide, et le
+  # domaine du noyau l'exige aussi (BankAccount : « organizationId is required »).
+  # Le modèle transmet toute variable BUILD_ARG_<nom> en --build-arg <nom>, mais
+  # le Dockerfile n'a aucun ARG : il faudra lui en ajouter un, ou mieux, faire
+  # lire l'organisation à l'exécution par le BFF. Tant que la valeur est figée
+  # dans l'image, elle vaut une organisation donc un environnement, et la
+  # promotion vers la production exigera une reconstruction.
+  # BUILD_ARG_NEXT_PUBLIC_DEFAULT_ORGANIZATION_ID: à déclarer côté projet.
