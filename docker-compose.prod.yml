@@ -1,7 +1,7 @@
 # Mise en service du front treasury/banking.
 #
-# Vit dans .github/ comme le Dockerfile : le miroir amont resynchronise tout
-# SAUF ce dossier, et ce fichier serait effacé à la racine.
+# À la racine, comme pour les autres services. Le Dockerfile, lui, est dans
+# .github/, dossier que le miroir amont ne réécrit pas.
 #
 # Aucune clé n'entre dans l'image : le navigateur appelle le BFF same-origin
 # /api/kernel, et le BFF lit ici, à l'exécution, les identifiants de

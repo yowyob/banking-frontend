@@ -1,15 +1,16 @@
 # Déploiement par le pipeline GitLab, seul déployeur de ce dépôt.
 #
-# Ce fichier vit dans .github/ pour la même raison que le Dockerfile : le miroir
-# amont resynchronise tout SAUF ce dossier. À la racine, il serait effacé à la
-# première synchronisation depuis IgorGreenIGM/RT-ComOps@banking.
-# Le projet GitLab doit donc déclarer ce chemin dans
-# Settings > CI/CD > General pipelines > CI/CD configuration file :
-#     .github/gitlab-ci.yml
+# À la racine, comme pour tous les autres services : c'est là que GitLab le
+# cherche par défaut, et aucun réglage de projet n'est nécessaire.
+#
+# Le Dockerfile, lui, vit dans .github/ : il y a été placé pour survivre au
+# miroir amont, qui resynchronise tout sauf ce dossier. Ce miroir est
+# aujourd'hui désactivé (disabled_inactivity) et sa source est sans commit
+# depuis le 8 juillet ; s'il reprenait, ce fichier et le compose seraient
+# effacés et il faudrait alors les déplacer à leur tour.
 #
 # Les workflows GitHub Actions de ce dépôt ne servent plus : la facturation
-# Actions est suspendue sur l'organisation, et « Mirror from source » est de
-# toute façon passé en disabled_inactivity.
+# Actions est suspendue sur l'organisation.
 include:
   - project: 'stsafack/yowyob-deploy-agent'
     ref: main
@@ -23,9 +24,8 @@ variables:
   VARIABLE_IMAGE: APP_IMAGE
   # Sans ce nom, le pipeline recrée TOUS les services du compose à chaque poussée.
   SERVICE_COMPOSE: banking-front
-  # Le Dockerfile et le compose vivent dans .github/, pour survivre au miroir.
+  # Seul le Dockerfile est hors de la racine (cf. en-tête).
   FICHIER_DOCKER: .github/Dockerfile
-  COMPOSE: .github/docker-compose.prod.yml
   # L'image n'a pas à voyager : le job qui déploie tourne sur la même machine
   # que celui qui construit. Mesuré le 11/12/2026 sur stockman et fabric :
   # trois minutes gagnées par poussée. Repasser à "au-mieux" si un rejeu de ce
@@ -35,8 +35,9 @@ variables:
   # moment du build : la poser dans le .env du serveur n'aurait aucun effet.
   # requireOrg() de lib/api/treasury-client.ts lève si elle est vide, et le
   # domaine du noyau l'exige aussi (BankAccount : « organizationId is required »).
-  # À déclarer dans Settings > CI/CD > Variables du projet GitLab. Elle vaut une
-  # organisation, donc une valeur par environnement : la promotion vers la
-  # production demandera une reconstruction tant que le front ne lira pas
-  # l'organisation à l'exécution.
-  # BUILD_ARG_NEXT_PUBLIC_DEFAULT_ORGANIZATION_ID: défini côté projet.
+  # Le modèle transmet toute variable BUILD_ARG_<nom> en --build-arg <nom>, mais
+  # le Dockerfile n'a aucun ARG : il faudra lui en ajouter un, ou mieux, faire
+  # lire l'organisation à l'exécution par le BFF. Tant que la valeur est figée
+  # dans l'image, elle vaut une organisation donc un environnement, et la
+  # promotion vers la production exigera une reconstruction.
+  # BUILD_ARG_NEXT_PUBLIC_DEFAULT_ORGANIZATION_ID: à déclarer côté projet.
